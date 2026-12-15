@@ -1,5 +1,9 @@
+
 __pycache__/
 *.pyc
 .vscode/
 .idea/
 logs/
+build/
+dist/
+*.spec
