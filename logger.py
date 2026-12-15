@@ -3,13 +3,13 @@ import math
 from datetime import datetime
 from pathlib import Path
 
-FIELDS = ["t", "event", "detail", "hunter_state", "hunter_x", "hunter_y",
-          "player_x", "player_y", "distance", "suspicion",
-          "u_chase", "u_investigate", "u_search", "u_patrol", "hidden", "sprinting"]
+FIELDS = ["round", "t", "event", "hunter", "detail", "hunter_state", "distance",
+          "suspicion", "u_chase", "u_investigate", "u_search", "u_patrol",
+          "hidden", "sprinting", "player_x", "player_y"]
 
 
 class EventLogger:
-    """Writes one CSV row per game event, so runs can be analysed afterwards."""
+    """Writes one CSV row per game event so runs can be analysed afterwards."""
 
     def __init__(self):
         folder = Path(__file__).parent / "logs"
@@ -18,31 +18,36 @@ class EventLogger:
         self.file = open(folder / name, "w", newline="", encoding="utf-8")
         self.writer = csv.DictWriter(self.file, fieldnames=FIELDS)
         self.writer.writeheader()
-        self.t = 0.0   # game time in seconds (only counts while the game is running)
+        self.t = 0.0      # game time in seconds (only counts while the game is running)
+        self.round = 1    # every restart (R) starts a new round
 
     def tick(self, dt):
         self.t += dt
 
-    def log(self, event, detail, hunter, player):
-        px, py = player.pos.x, player.pos.y
-        s = hunter.scores
-        self.writer.writerow({
-            "t": round(self.t, 2),
-            "event": event,
-            "detail": detail,
-            "hunter_state": hunter.state,
-            "hunter_x": round(hunter.x), "hunter_y": round(hunter.y),
-            "player_x": round(px), "player_y": round(py),
-            "distance": round(math.hypot(hunter.x - px, hunter.y - py)),
-            "suspicion": round(hunter.suspicion, 2),
-            "u_chase": round(s["CHASE"], 2),
-            "u_investigate": round(s["INVESTIGATE"], 2),
-            "u_search": round(s["SEARCH"], 2),
-            "u_patrol": round(s["PATROL"], 2),
-            "hidden": int(player.hidden),
-            "sprinting": int(player.sprinting),
-        })
-        self.file.flush()   # write immediately, so nothing is lost if the game crashes
+    def new_round(self):
+        self.round += 1
+        self.t = 0.0
+
+    def log(self, event, player, detail="", hunter=None, hunter_id=""):
+        row = {
+            "round": self.round, "t": round(self.t, 2), "event": event,
+            "hunter": hunter_id, "detail": detail,
+            "hidden": int(player.hidden), "sprinting": int(player.sprinting),
+            "player_x": round(player.pos.x), "player_y": round(player.pos.y),
+        }
+        if hunter is not None:
+            s = hunter.scores
+            row.update({
+                "hunter_state": hunter.state,
+                "distance": round(math.hypot(hunter.x - player.pos.x, hunter.y - player.pos.y)),
+                "suspicion": round(hunter.suspicion, 2),
+                "u_chase": round(s["CHASE"], 2),
+                "u_investigate": round(s["INVESTIGATE"], 2),
+                "u_search": round(s["SEARCH"], 2),
+                "u_patrol": round(s["PATROL"], 2),
+            })
+        self.writer.writerow(row)
+        self.file.flush()   # written immediately, nothing is lost if the game crashes
 
     def close(self):
         self.file.close()

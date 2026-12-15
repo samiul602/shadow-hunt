@@ -23,6 +23,7 @@ class Player:
         self.sprinting = False
         self.moving = False
         self.hidden = False
+        self.facing_left = False
 
     def update(self, dt, keys, world):
 
@@ -31,6 +32,8 @@ class Player:
         dy = (keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP])
         if self.hidden:
             dx = dy = 0   # can't move (or sprint) while hiding
+        if dx != 0:
+            self.facing_left = dx < 0
 
         direction = pygame.Vector2(dx, dy)
         moving = direction.length() > 0

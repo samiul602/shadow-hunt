@@ -26,7 +26,22 @@
     "repath_time": 0.4,
     "memory_time": 12.0,
     "suspicion_decay": 0.1,
-    "new_noise_dist": 40
+    "new_noise_dist": 40,
+    "shout_range": 320
+  },
+    "tiles": {
+    "grass": [0, 0, 0, 0, 1, 2],
+    "tree": [4, 16, 28],
+    "bush": 5,
+    "roof": [52, 55, 54],
+    "wall": [72, 73],
+    "floor": 39,
+    "door": 74,
+    "gate_closed": 112,
+    "gate_open": 114,
+    "key": 117,
+    "player": 85,
+    "hunters": [87, 109]
   },
   "utility": {
     "commit_bonus": 0.10,

@@ -1,6 +1,15 @@
 import pygame
 import math
 from game.world import TILE
+from game.sprites import Sprites
+
+SPRITES = None
+
+
+def init_graphics():
+    """Call once after pygame.display.set_mode()."""
+    global SPRITES
+    SPRITES = Sprites()
 
 # Placeholder colors, we'll swap in real sprites later
 COLORS = {
@@ -15,25 +24,41 @@ COLORS = {
 }
 
 
+# def draw_world(screen, world):
+#     for r in range(world.rows):
+#         for c in range(world.cols):
+#             ch = world.grid[r][c]
+#             rect = pygame.Rect(c * TILE, r * TILE, TILE, TILE)
+#             color = COLORS[ch]
+#             if ch == "E" and world.gate_open:
+#                 color = (80, 220, 90)
+#             pygame.draw.rect(screen, color, rect)
+#             pygame.draw.rect(screen, (0, 0, 0), rect, 1)  # faint grid line
 def draw_world(screen, world):
     for r in range(world.rows):
         for c in range(world.cols):
-            ch = world.grid[r][c]
-            rect = pygame.Rect(c * TILE, r * TILE, TILE, TILE)
-            color = COLORS[ch]
-            if ch == "E" and world.gate_open:
-                color = (80, 220, 90)
-            pygame.draw.rect(screen, color, rect)
-            pygame.draw.rect(screen, (0, 0, 0), rect, 1)  # faint grid line
+            SPRITES.draw_tile(screen, world, c, r)
+
+
+# def draw_player(screen, player):
+#     if player.hidden:
+#         color = (30, 90, 45)   # blends into the bush
+#     else:
+#         color = (255, 220, 120) if player.sprinting else (240, 240, 240)
+    
+#     pygame.draw.rect(screen, color, player.rect)
+#     pygame.draw.rect(screen, (0, 0, 0), player.rect, 2)
 
 def draw_player(screen, player):
+    img = SPRITES.player[1 if player.facing_left else 0]
+    x, y = round(player.pos.x), round(player.pos.y)
+    bob = -round(abs(math.sin(pygame.time.get_ticks() / 90)) * 3) if player.moving else 0
     if player.hidden:
-        color = (30, 90, 45)   # blends into the bush
+        img = img.copy()
+        img.set_alpha(110)            # see-through while hiding in a bush
     else:
-        color = (255, 220, 120) if player.sprinting else (240, 240, 240)
-    
-    pygame.draw.rect(screen, color, player.rect)
-    pygame.draw.rect(screen, (0, 0, 0), player.rect, 2)
+        pygame.draw.ellipse(screen, (20, 40, 20), (x - 9, y + 6, 18, 8))   # shadow
+    screen.blit(img, img.get_rect(center=(x, y + bob - 4)))
 
 
 def draw_stamina_bar(screen, player, x=990, y=20, w=240, h=18):
@@ -53,11 +78,17 @@ def get_font(size):
     return _fonts[size]
 
 
+# def draw_keys(screen, world):
+#     for (c, r) in world.keys:
+#         center = (c * TILE + TILE // 2, r * TILE + TILE // 2)
+#         pygame.draw.circle(screen, (255, 215, 0), center, 9)
+#         pygame.draw.circle(screen, (0, 0, 0), center, 9, 2)
+
+
 def draw_keys(screen, world):
+    bob = round(math.sin(pygame.time.get_ticks() / 250) * 2)
     for (c, r) in world.keys:
-        center = (c * TILE + TILE // 2, r * TILE + TILE // 2)
-        pygame.draw.circle(screen, (255, 215, 0), center, 9)
-        pygame.draw.circle(screen, (0, 0, 0), center, 9, 2)
+        screen.blit(SPRITES.key, (c * TILE, r * TILE + bob))        
 
 
 def draw_key_counter(screen, world, x=990, y=48):
@@ -76,11 +107,21 @@ def draw_message(screen, title, subtitle, color=(255, 255, 255)):
     screen.blit(s, s.get_rect(center=(cx, cy + 50)))   
 
 
+# def draw_hunter(screen, hunter):
+#     rect = pygame.Rect(0, 0, 22, 22)
+#     rect.center = (round(hunter.x), round(hunter.y))
+#     pygame.draw.rect(screen, (200, 40, 40), rect)
+#     pygame.draw.rect(screen, (0, 0, 0), rect, 2)
+
+
 def draw_hunter(screen, hunter):
-    rect = pygame.Rect(0, 0, 22, 22)
-    rect.center = (round(hunter.x), round(hunter.y))
-    pygame.draw.rect(screen, (200, 40, 40), rect)
-    pygame.draw.rect(screen, (0, 0, 0), rect, 2)
+    img = SPRITES.hunters[hunter.skin % len(SPRITES.hunters)][1 if math.cos(hunter.facing) < 0 else 0]
+    x, y = round(hunter.x), round(hunter.y)
+    moving = bool(hunter.path) and hunter.wait_timer <= 0
+    bob = -round(abs(math.sin(pygame.time.get_ticks() / 90)) * 3) if moving else 0
+    pygame.draw.ellipse(screen, (20, 40, 20), (x - 10, y + 6, 20, 8))      # shadow
+    screen.blit(img, img.get_rect(center=(x, y + bob - 4)))
+
 
 
 def draw_debug(screen, hunter):

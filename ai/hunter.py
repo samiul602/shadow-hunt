@@ -31,6 +31,7 @@ class Hunter:
     MEMORY_TIME = _H["memory_time"]
     SUSPICION_DECAY = _H["suspicion_decay"]
     NEW_NOISE_DIST = _H["new_noise_dist"]
+    SHOUT_RANGE = _H["shout_range"]
     
     def __init__(self, start_tile, patrol_points, tile_size, hiding_spots=()):
         self.hiding_spots = list(hiding_spots)
@@ -62,6 +63,7 @@ class Hunter:
         self.last_known_pos = None    # where the player was last SEEN
         self.time_since_seen = 999.0
         self.memory_consumed = False  # True once we've already searched that memory
+        self.shouted = False          # True if an ally told us where the player is
         self.heard = None             # loudest noise heard this frame (or None)
         self.last_heard_pos = None
 
@@ -73,7 +75,7 @@ class Hunter:
         self.search_points = []
         self.search_index = 0
 
-    # ------------------------------------------------------------ helpers
+    # ------ helpers
     def tile_pos(self):
         return (int(self.x // self.tile), int(self.y // self.tile))
 
@@ -105,7 +107,25 @@ class Hunter:
         if self.heard:
             self.last_heard_pos = self.heard["pos"]
 
-    # ------------------------------------------------------------ main update
+    def call_for_help(self, others):
+        """Cooperation: if this hunter sees the player, nearby hunters are told where."""
+        if not self.sees_player:
+            return
+        for o in others:
+            if o is self or o.state == CHASE:
+                continue
+            if math.hypot(o.x - self.x, o.y - self.y) <= self.SHOUT_RANGE:
+                o.receive_shout(self.last_known_pos)
+
+    def receive_shout(self, pos):
+        """An ally saw the player at pos: fresh memory + suspicion; the utility scores do the rest."""
+        self.last_known_pos = pos
+        self.time_since_seen = self.LOSE_SIGHT_TIME   # fresh memory, but not "just seen"
+        self.memory_consumed = False
+        self.suspicion = max(self.suspicion, 0.6)
+        self.shouted = True
+
+    # ------------------- main update
     def update(self, dt, walkable):
         self._update_memory_and_suspicion(dt)
         self._decide(walkable)                     # utility picks an action -> FSM changes state
@@ -114,7 +134,7 @@ class Hunter:
                     SEARCH: self._search, RETURN: self._return}
         handlers[self.state](dt, walkable)         # do what the current state says
 
-    # ------------------------------------------------------------ decision making
+    # ------------- decision making
     def _update_memory_and_suspicion(self, dt):
         if self.sees_player:
             self.time_since_seen = 0.0
@@ -175,7 +195,7 @@ class Hunter:
         else:
             self._start_return(walkable, "Nothing to follow up")
 
-    # ------------------------------------------------------------ state changes
+    # ----------- state changes
     def _set_state(self, state, reason):
         if self.state == SEARCH and state not in (SEARCH, CHASE):
             self.memory_consumed = True    # we already acted on that memory
@@ -192,7 +212,11 @@ class Hunter:
         self._plan_to(self._tile_of(pos), walkable)
 
     def _enter_search(self, walkable):
-        self._set_state(SEARCH, "Lost sight of the player")
+    
+        reason = "Ally spotted the player" if self.shouted else "Lost sight of the player"
+        self.shouted = False
+        self._set_state(SEARCH, reason)
+       
         self.search_timer = self.SEARCH_TIME
         base = self._tile_of(self.last_known_pos)
 

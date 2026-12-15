@@ -1,13 +1,14 @@
 import pygame
 from pathlib import Path
 from config import CFG
+from logger import EventLogger
 from game.world import World, TILE
 from game.player import Player
 from game.renderer import (draw_world, draw_player, draw_stamina_bar,
                            draw_keys, draw_key_counter, draw_message,
                            draw_hunter, draw_debug, draw_vision_cone,
                            draw_alert_mark, draw_noise, draw_state_label,
-                           draw_ai_panel, draw_hint)
+                           draw_ai_panel, draw_hint, init_graphics)
 from ai.hunter import Hunter
 
 WIDTH, HEIGHT = 1280, 720
@@ -20,14 +21,22 @@ STONE_DURATION = CFG["stone"]["duration"]
 HUNTER_ROUTES = [[tuple(p) for p in h["patrol"]] for h in CFG["hunters"]]
 
 
+# def make_hunters(world):
+#     """One Hunter per route in config.json; each starts at its route's first point."""
+#     return [Hunter(route[0], route, TILE, world.hiding_spots) for route in HUNTER_ROUTES]
+
+
 def make_hunters(world):
     """One Hunter per route in config.json; each starts at its route's first point."""
-    return [Hunter(route[0], route, TILE, world.hiding_spots) for route in HUNTER_ROUTES]
-
+    hunters = [Hunter(route[0], route, TILE, world.hiding_spots) for route in HUNTER_ROUTES]
+    for i, h in enumerate(hunters):
+        h.skin = i      # which character sprite this hunter uses
+    return hunters
 
 def main():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    init_graphics()
     pygame.display.set_caption("Shadow Hunt")
     clock = pygame.time.Clock()
 
@@ -40,6 +49,11 @@ def main():
     selected = 0          # which hunter the AI panel shows (Tab switches)
     show_debug = True
     stone_noises = []
+
+    logger = EventLogger()
+    prev_states = [h.state for h in hunters]
+    prev_keys = 0
+    logger.log("START", player)
 
     running = True
     while running:
@@ -58,6 +72,10 @@ def main():
                 won = False
                 caught = False
                 stone_noises.clear()
+                logger.new_round()
+                prev_states = [h.state for h in hunters]
+                prev_keys = 0
+                logger.log("START", player)
 
             if event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
                 show_debug = not show_debug
@@ -66,7 +84,10 @@ def main():
                 selected = (selected + 1) % len(hunters)
 
             if event.type == pygame.KEYDOWN and event.key == pygame.K_e and not (won or caught):
+                was_hidden = player.hidden
                 player.toggle_hide(world)
+                if player.hidden != was_hidden:
+                    logger.log("HIDE" if player.hidden else "UNHIDE", player)
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not (won or caught):
                 target = pygame.Vector2(event.pos)
@@ -75,6 +96,7 @@ def main():
                     target = player.pos + offset.normalize() * STONE_RANGE
                 stone_noises.append({"pos": (target.x, target.y),
                                      "radius": STONE_NOISE_RADIUS, "ttl": STONE_DURATION})
+                logger.log("STONE", player, f"landed at ({int(target.x)}, {int(target.y)})")
 
         # 2. update
         if not (won or caught):
@@ -103,6 +125,22 @@ def main():
                 if h.has_caught(player_pos):
                     caught = True
 
+            # --- logging ---
+            logger.tick(dt)
+            for i, h in enumerate(hunters):
+                if h.state != prev_states[i]:
+                    logger.log("STATE", player, f"{prev_states[i]}->{h.state}: {h.reason}", h, i + 1)
+                    prev_states[i] = h.state
+            if world.keys_collected != prev_keys:
+                prev_keys = world.keys_collected
+                logger.log("KEY", player, f"{prev_keys}/{world.total_keys}")
+            if won:
+                logger.log("WIN", player)
+            if caught:
+                for i, h in enumerate(hunters):
+                    if h.has_caught(player_pos):
+                        logger.log("CAUGHT", player, "", h, i + 1)
+
         # 3. draw
         screen.fill((30, 60, 30))
         draw_world(screen, world)
@@ -129,6 +167,7 @@ def main():
             draw_message(screen, "CAUGHT!", "Press R to try again", (255, 90, 90))
         pygame.display.flip()
 
+    logger.close()
     pygame.quit()
 
 
