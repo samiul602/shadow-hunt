@@ -3,6 +3,7 @@ from ai import utility
 from ai.astar import astar
 from ai.perception import check_vision, hear_noises
 from config import CFG
+from ai import fuzzy
 
 _H = CFG["hunter"]
 
@@ -175,7 +176,15 @@ class Hunter:
 
     def _decide(self, walkable):
         current = STATE_ACTION[self.state]
-        self.scores = utility.score_actions(self._gather_inputs(), current)
+        
+        inputs = self._gather_inputs()
+        if CFG.get("decision") == "fuzzy":
+            self.scores = fuzzy.score_actions(inputs, current)
+            self.fired_rules = fuzzy.top_rules(inputs)
+        else:
+            self.scores = utility.score_actions(inputs, current)
+            self.fired_rules = []
+
         best = utility.choose_action(self.scores)
         self.action = best
 

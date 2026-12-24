@@ -242,7 +242,11 @@ def draw_ai_panel(screen, hunter, index=1, total=1, x=990, y=90):
     y += 36
 
     # utility scores: the chosen action is highlighted
-    screen.blit(get_font(24).render("Utility scores", True, white), (x, y))
+    scores_title = "Fuzzy scores" if getattr(hunter, "fired_rules", None) else "Utility scores"
+    screen.blit(get_font(24).render(scores_title, True, white), (x, y))
+
+
+
     y += 28
     for action in ACTION_ORDER:
         score = hunter.scores[action]
@@ -294,6 +298,38 @@ def draw_ai_panel(screen, hunter, index=1, total=1, x=990, y=90):
     screen.blit(get_font(22).render("Selected action:", True, grey), (x, y))
     y += 22
     screen.blit(get_font(26).render(ACTION_TEXT[hunter.action], True, YES), (x, y)) 
+
+
+
+
+
+
+
+
+
+    # fuzzy rules that fired (only in fuzzy mode)
+    rules = getattr(hunter, "fired_rules", [])
+    if rules:
+        y += 36
+        screen.blit(get_font(24).render("Fuzzy rules fired", True, white), (x, y))
+        y += 26
+        for strength, text in rules:
+            text = text.replace("IF ", "").replace(" THEN ", " > ")
+            words, line, wrapped = text.split(), "", []
+            for w in words:                      # wrap to ~34 characters per line
+                if len(line) + len(w) + 1 > 34:
+                    wrapped.append(line)
+                    line = w
+                else:
+                    line = f"{line} {w}".strip()
+            wrapped.append(line)
+            screen.blit(get_font(20).render(f"{strength:.2f}", True, YES), (x, y))
+            for part in wrapped:
+                screen.blit(get_font(18).render(part, True, grey), (x + 40, y))
+                y += 18
+            y += 6
+
+    
 
 def draw_hint(screen, player, world):
     col, row = int(player.pos.x // TILE), int(player.pos.y // TILE)

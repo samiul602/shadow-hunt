@@ -1,4 +1,5 @@
 {
+  "decision": "fuzzy",
   "player": {
     "walk_speed": 120,
     "sprint_speed": 200,
@@ -8,6 +9,7 @@
     "recover_at": 25,
     "noise_walk": 50,
     "noise_sprint": 150
+
   },
   "stone": {
     "range": 200,
