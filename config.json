@@ -1,6 +1,11 @@
 {
   
   "decision": "utility",
+  "levels": [
+    { "name": "Level 1 - Easy",   "hunters": [0],          "vision_mult": 0.8,  "speed_mult": 0.85 },
+    { "name": "Level 2 - Medium", "hunters": [0, 1],       "vision_mult": 1.0,  "speed_mult": 1.0 },
+    { "name": "Level 3 - Hard",   "hunters": [0, 1, 2, 3], "vision_mult": 1.15, "speed_mult": 1.1 }
+  ],
   "player": {
     "walk_speed": 120,
     "sprint_speed": 200,
@@ -50,7 +55,7 @@
     "commit_bonus": 0.10,
     "chase_base": 0.80,
     "chase_proximity": 0.20,
-    "chase_recent": 0.60,
+    "chase_recent": 0.70,
     "investigate_base": 0.10,
     "investigate_sound": 0.80,
     "investigate_suspicion": 0.25,
@@ -63,7 +68,8 @@
   },
     "hunters": [
     { "patrol": [[8, 5], [20, 5], [19, 11], [8, 13]] },
-    { "patrol": [[8, 2], [26, 3], [25, 13], [20, 17], [10, 17]] }
+    { "patrol": [[8, 2], [26, 3], [25, 13], [20, 17], [10, 17]] },
+    { "patrol": [[27, 3], [27, 9], [27, 16], [22, 14]] },
+    { "patrol": [[5, 8], [14, 10], [10, 18], [2, 14]] }
   ]
-  
 }

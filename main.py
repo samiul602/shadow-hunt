@@ -1,3 +1,4 @@
+import copy
 import pygame
 from pathlib import Path
 from config import CFG
@@ -20,13 +21,24 @@ STONE_NOISE_RADIUS = CFG["stone"]["noise_radius"]
 STONE_DURATION = CFG["stone"]["duration"]
 
 HUNTER_ROUTES = [[tuple(p) for p in h["patrol"]] for h in CFG["hunters"]]
+LEVELS = CFG["levels"]
+BASE_HUNTER = copy.deepcopy(CFG["hunter"])   # untouched copy, so levels never compound
 
 
-def make_hunters(world):
-    """One Hunter per route in config.json; each starts at its route's first point."""
-    hunters = [Hunter(route[0], route, TILE, world.hiding_spots) for route in HUNTER_ROUTES]
+def apply_difficulty(level):
+    """Scale hunter vision and speeds for this level (changes CFG in place, before hunters are made)."""
+    h = CFG["hunter"]
+    h["vision_range"] = BASE_HUNTER["vision_range"] * level["vision_mult"]
+    for state, spd in BASE_HUNTER["speeds"].items():
+        h["speeds"][state] = spd * level["speed_mult"]
+
+
+def make_hunters(world, level):
+    """The hunters of this level, each starting at the first point of its patrol route."""
+    hunters = [Hunter(HUNTER_ROUTES[idx][0], HUNTER_ROUTES[idx], TILE, world.hiding_spots)
+               for idx in level["hunters"]]
     for i, h in enumerate(hunters):
-        h.skin = i      # which character sprite this hunter uses
+        h.skin = i % 2      # which character sprite this hunter uses (2 skins available)
     return hunters
 
 
@@ -36,13 +48,17 @@ def main():
     init_graphics()
     pygame.display.set_caption("Shadow Hunt")
     clock = pygame.time.Clock()
+    hud_font = pygame.font.SysFont(None, 28)
 
     map_path = Path(__file__).parent / "maps" / "forest.txt"
+    level_index = 0
+    level = LEVELS[level_index]
+    apply_difficulty(level)
     world = World(map_path)
     player = Player(world.spawn)
     won = False
     caught = False
-    hunters = make_hunters(world)
+    hunters = make_hunters(world, level)
     selected = 0          # which hunter the AI panel shows (Tab switches)
     show_debug = True
     stone_noises = []
@@ -50,7 +66,7 @@ def main():
     logger = EventLogger()
     prev_states = [h.state for h in hunters]
     prev_keys = 0
-    logger.log("START", player)
+    logger.log("START", player, level["name"])
     route_overlay = None  # F3 toggles the route analyzer overlay
     running = True
     while running:
@@ -67,10 +83,16 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
 
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_r and (won or caught):
+            # R after a win/loss, or F4 (skip to next level, for testing and demos)
+            if event.type == pygame.KEYDOWN and (
+                    (event.key == pygame.K_r and (won or caught)) or event.key == pygame.K_F4):
+                if won or event.key == pygame.K_F4:
+                    level_index = (level_index + 1) % len(LEVELS)   # a lost level is retried
+                level = LEVELS[level_index]
+                apply_difficulty(level)
                 world = World(map_path)
                 player = Player(world.spawn)
-                hunters = make_hunters(world)
+                hunters = make_hunters(world, level)
                 selected = 0
                 won = False
                 caught = False
@@ -79,7 +101,7 @@ def main():
                 logger.new_round()
                 prev_states = [h.state for h in hunters]
                 prev_keys = 0
-                logger.log("START", player)
+                logger.log("START", player, level["name"])
 
             if event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
                 show_debug = not show_debug
@@ -166,8 +188,13 @@ def main():
         draw_key_counter(screen, world)
         draw_ai_panel(screen, hunters[selected], selected + 1, len(hunters))
         draw_hint(screen, player, world)
+        screen.blit(hud_font.render(f"{level['name']}   ({len(hunters)} hunter{'s' if len(hunters) > 1 else ''})",
+                                    True, (255, 255, 255)), (12, 685))
         if won:
-            draw_message(screen, "YOU ESCAPED!", "Press R to play again", (120, 255, 140))
+            if level_index < len(LEVELS) - 1:
+                draw_message(screen, "LEVEL COMPLETE!", "Press R for the next level", (120, 255, 140))
+            else:
+                draw_message(screen, "YOU ESCAPED ALL LEVELS!", "Press R to play again", (120, 255, 140))
         if caught:
             draw_message(screen, "CAUGHT!", "Press R to try again", (255, 90, 90))
         pygame.display.flip()
