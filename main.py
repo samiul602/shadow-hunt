@@ -4,6 +4,7 @@ from config import CFG
 from logger import EventLogger
 from game.world import World, TILE
 from game.player import Player
+from game import route_view
 from game.renderer import (draw_world, draw_player, draw_stamina_bar,
                            draw_keys, draw_key_counter, draw_message,
                            draw_hunter, draw_debug, draw_vision_cone,
@@ -21,17 +22,13 @@ STONE_DURATION = CFG["stone"]["duration"]
 HUNTER_ROUTES = [[tuple(p) for p in h["patrol"]] for h in CFG["hunters"]]
 
 
-# def make_hunters(world):
-#     """One Hunter per route in config.json; each starts at its route's first point."""
-#     return [Hunter(route[0], route, TILE, world.hiding_spots) for route in HUNTER_ROUTES]
-
-
 def make_hunters(world):
     """One Hunter per route in config.json; each starts at its route's first point."""
     hunters = [Hunter(route[0], route, TILE, world.hiding_spots) for route in HUNTER_ROUTES]
     for i, h in enumerate(hunters):
         h.skin = i      # which character sprite this hunter uses
     return hunters
+
 
 def main():
     pygame.init()
@@ -54,7 +51,7 @@ def main():
     prev_states = [h.state for h in hunters]
     prev_keys = 0
     logger.log("START", player)
-
+    route_overlay = None  # F3 toggles the route analyzer overlay
     running = True
     while running:
         dt = clock.tick(FPS) / 1000  # seconds since last frame
@@ -63,6 +60,9 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.KEYDOWN and event.key == pygame.K_F2:
                 CFG["decision"] = "utility" if CFG.get("decision") == "fuzzy" else "fuzzy"
+
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
+                route_overlay = None if route_overlay else route_view.compute(world, player, hunters)
 
             if event.type == pygame.QUIT:
                 running = False
@@ -75,6 +75,7 @@ def main():
                 won = False
                 caught = False
                 stone_noises.clear()
+                route_overlay = None
                 logger.new_round()
                 prev_states = [h.state for h in hunters]
                 prev_keys = 0
@@ -85,7 +86,7 @@ def main():
 
             if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
                 selected = (selected + 1) % len(hunters)
-            
+
             if event.type == pygame.KEYDOWN and event.key == pygame.K_e and not (won or caught):
                 was_hidden = player.hidden
                 player.toggle_hide(world)
@@ -159,6 +160,7 @@ def main():
             draw_state_label(screen, h)
             if i == selected and len(hunters) > 1:
                 pygame.draw.circle(screen, (255, 255, 255), (round(h.x), round(h.y)), 18, 1)
+        route_view.draw(screen, route_overlay)
         draw_keys(screen, world)
         draw_stamina_bar(screen, player)
         draw_key_counter(screen, world)
