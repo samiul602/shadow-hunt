@@ -61,6 +61,9 @@ def main():
 
         # 1. events
         for event in pygame.event.get():
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_F2:
+                CFG["decision"] = "utility" if CFG.get("decision") == "fuzzy" else "fuzzy"
+
             if event.type == pygame.QUIT:
                 running = False
 
@@ -82,7 +85,7 @@ def main():
 
             if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
                 selected = (selected + 1) % len(hunters)
-
+            
             if event.type == pygame.KEYDOWN and event.key == pygame.K_e and not (won or caught):
                 was_hidden = player.hidden
                 player.toggle_hide(world)

@@ -2,6 +2,7 @@ import pygame
 import math
 from game.world import TILE
 from game.sprites import Sprites
+from config import CFG
 
 SPRITES = None
 
@@ -228,6 +229,10 @@ def draw_ai_panel(screen, hunter, index=1, total=1, x=990, y=90):
 
     title = "HUNTER AI" if total == 1 else f"HUNTER AI {index}/{total}  (Tab)"
     screen.blit(get_font(30).render(title, True, white), (x, y))
+    
+    y += 24
+    screen.blit(get_font(20).render(f"Brain: {CFG.get('decision', 'utility').upper()}  (F2)", True, (255, 220, 80)), (x, y))
+    y -= 24
     
     y += 36
     screen.blit(get_font(28).render(f"State: {hunter.state}", True, STATE_COLORS[hunter.state]), (x, y))

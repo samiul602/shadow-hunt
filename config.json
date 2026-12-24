@@ -1,5 +1,6 @@
 {
-  "decision": "fuzzy",
+  
+  "decision": "utility",
   "player": {
     "walk_speed": 120,
     "sprint_speed": 200,
