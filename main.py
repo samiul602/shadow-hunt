@@ -85,8 +85,10 @@ def main():
 
             # R after a win/loss, or F4 (skip to next level, for testing and demos)
             if event.type == pygame.KEYDOWN and (
-                    (event.key == pygame.K_r and (won or caught)) or event.key == pygame.K_F4):
-                if won or event.key == pygame.K_F4:
+                    (event.key == pygame.K_r and (won or caught)) or event.key in (pygame.K_F4, pygame.K_F5)):
+                if (won and event.key == pygame.K_r) or event.key == pygame.K_F4:
+
+
                     level_index = (level_index + 1) % len(LEVELS)   # a lost level is retried
                 level = LEVELS[level_index]
                 apply_difficulty(level)
