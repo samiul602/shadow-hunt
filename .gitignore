@@ -4,6 +4,7 @@ __pycache__/
 .vscode/
 .idea/
 logs/
+logs_old/
 build/
 dist/
 *.spec
